@@ -4,18 +4,27 @@ on:
 jobs:
   teste:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Cache do emulador
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/avd
+          key: avd-pixel3a-api29-${{ runner.os }}
       - name: Testar APK no emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 29
+          target: google_apis
           arch: x86_64
-          profile: pixel_4
+          profile: pixel_3a
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
+          disable-animations: true
           script: |
             echo "=== Emulador ligado ==="
             ls -lh teste.apk app.apk || true
@@ -27,9 +36,9 @@ jobs:
             PKG=$(aapt dump badging "$APK" 2>/dev/null | grep package | sed "s/.*name='\([^']*\)'.*/\1/" || echo "")
             if [ -z "$PKG" ]; then PKG=$(adb shell pm list packages | tail -1 | cut -d: -f2); fi
             echo "Pacote: $PKG"
-            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || adb shell am start -n "$PKG/.MainActivity" || true
-            sleep 8
-            adb exec-out screencap -p > print-emulador.png || adb shell screencap -p /sdcard/print.png && adb pull /sdcard/print.png print-emulador.png || true
+            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
+            sleep 6
+            adb exec-out screencap -p > print-emulador.png || true
             adb logcat -d > log-emulador.txt || true
             echo "=== Print e log salvos ==="
             ls -lh print-emulador.png log-emulador.txt || true
