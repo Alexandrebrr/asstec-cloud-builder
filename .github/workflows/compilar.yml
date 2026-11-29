@@ -10,6 +10,9 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
       - name: Descompactar projeto enviado pelo painel
         run: |
           if [ -f projeto.zip ]; then
@@ -17,17 +20,15 @@ jobs:
             mkdir -p projeto
             unzip -o projeto.zip -d projeto
             echo "Projeto descompactado:"
-            ls projeto
+            ls -R projeto | head -n 100
           else
-            echo "Sem projeto.zip, usa o projeto que ja esta no repo"
-            mkdir -p projeto
-            cp -r app build.gradle settings.gradle gradle.properties gradlew gradle projeto/ 2>/dev/null || true
+            echo "Sem projeto.zip"
+            exit 1
           fi
       - name: Compilar APK
         run: |
           cd projeto
-          chmod +x gradlew || true
-          ./gradlew assembleDebug --stacktrace
+          gradle assembleDebug --stacktrace
       - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
