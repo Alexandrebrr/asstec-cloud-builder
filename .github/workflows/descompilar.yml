@@ -1,21 +1,31 @@
-name: Descompilar Android
+name: Descompilar Android - ASSTEC
+
 on:
   workflow_dispatch:
+
 jobs:
   decompile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Baixar código
+        uses: actions/checkout@v4
+
       - name: Instalar ferramentas
         run: |
           sudo apt update
-          sudo apt install -y apktool jadx
-      - name: Descompilar
+          sudo apt install -y apktool default-jdk unzip wget
+          wget -q https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip
+          unzip -q jadx-1.5.1.zip -d jadx
+          echo "$GITHUB_WORKSPACE/jadx/bin" >> $GITHUB_PATH
+
+      - name: Descompilar APK
         run: |
           mkdir -p saida
-          apktool d app.apk -o saida/recursos
+          apktool d app.apk -o saida/recursos -f
           jadx -d saida/codigo app.apk
-      - uses: actions/upload-artifact@v4
+
+      - name: Salvar descompilado
+        uses: actions/upload-artifact@v4
         with:
-          name: descompilado
+          name: descompilado-asstec
           path: saida/
