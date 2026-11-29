@@ -10,41 +10,24 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.7'
       - name: Descompactar projeto enviado pelo painel
         run: |
-          ls -lh
-          echo "--- tipo do arquivo ---"
-          file projeto.zip.b64 || true
-          file projeto.zip || true
-          rm -f projeto.zip
-          if [ -f projeto.zip.b64 ]; then
-            if file projeto.zip.b64 | grep -qi "Zip archive"; then
-              echo "Ja e ZIP de verdade, copiando..."
-              cp projeto.zip.b64 projeto.zip
-            else
-              echo "E texto base64, decodificando..."
-              tr -d '\n\r ' < projeto.zip.b64 | base64 -d > projeto.zip
-            fi
-          elif [ -f projeto.zip ]; then
-            echo "Usando projeto.zip direto"
+          if [ -f projeto.zip ]; then
+            rm -rf projeto
+            mkdir -p projeto
+            unzip -o projeto.zip -d projeto
+            echo "Projeto descompactado:"
+            ls projeto
           else
-            echo "Sem projeto"
-            exit 1
+            echo "Sem projeto.zip, usa o projeto que ja esta no repo"
+            mkdir -p projeto
+            cp -r app build.gradle settings.gradle gradle.properties gradlew gradle projeto/ 2>/dev/null || true
           fi
-          ls -lh projeto.zip
-          file projeto.zip
-          rm -rf projeto
-          mkdir -p projeto
-          unzip -o projeto.zip -d projeto
-          echo "Projeto descompactado:"
-          ls -R projeto | head -n 100
       - name: Compilar APK
         run: |
           cd projeto
-          gradle assembleDebug --stacktrace
+          chmod +x gradlew || true
+          ./gradlew assembleDebug --stacktrace
       - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
