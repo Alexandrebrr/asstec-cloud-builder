@@ -1,32 +1,35 @@
-name: Compilar Android - ASSTEC
-
+name: Compilar
 on:
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar código
-        uses: actions/checkout@v4
-
-      - name: Configurar Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          java-version: '17'
           distribution: 'temurin'
-
-      - name: Configurar Gradle 8.7
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.7'
-          cache-disabled: true
-
-      - name: Compilar APK Teste
-        run: gradle assembleDebug --no-daemon
-
-      - name: Salvar APK pronto
+          java-version: '17'
+      - name: Descompactar projeto enviado pelo painel
+        run: |
+          if [ -f projeto.zip ]; then
+            rm -rf projeto
+            mkdir -p projeto
+            unzip -o projeto.zip -d projeto
+            echo "Projeto descompactado:"
+            ls projeto
+          else
+            echo "Sem projeto.zip, usa o projeto que ja esta no repo"
+            mkdir -p projeto
+            cp -r app build.gradle settings.gradle gradle.properties gradlew gradle projeto/ 2>/dev/null || true
+          fi
+      - name: Compilar APK
+        run: |
+          cd projeto
+          chmod +x gradlew || true
+          ./gradlew assembleDebug --stacktrace
+      - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
-          name: apk-teste-asstec
-          path: app/build/outputs/apk/debug/*.apk
+          name: apk-asstec
+          path: projeto/app/build/outputs/apk/debug/*.apk
