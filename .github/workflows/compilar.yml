@@ -1,24 +1,29 @@
-name: Compilar Android
+name: Compilar Android - ASSTEC
+
 on:
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: 'Tipo'
-        default: 'release'
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Compilar
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease
-      - uses: actions/upload-artifact@v4
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Compilar APK Teste
+        run: gradle assembleDebug
+
+      - name: Salvar APK pronto
+        uses: actions/upload-artifact@v4
         with:
-          name: apk-pronto
-          path: app/build/outputs/apk/release/*.apk
+          name: apk-teste-asstec
+          path: app/build/outputs/apk/debug/*.apk
