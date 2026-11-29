@@ -15,16 +15,21 @@ jobs:
           gradle-version: '8.7'
       - name: Descompactar projeto enviado pelo painel
         run: |
-          if [ -f projeto.zip ]; then
-            rm -rf projeto
-            mkdir -p projeto
-            unzip -o projeto.zip -d projeto
-            echo "Projeto descompactado:"
-            ls -R projeto | head -n 100
+          rm -f projeto.zip
+          if [ -f projeto.zip.b64 ]; then
+            echo "Decodificando projeto.zip.b64..."
+            base64 -d projeto.zip.b64 > projeto.zip
+            ls -lh projeto.zip
+            file projeto.zip
           else
-            echo "Sem projeto.zip"
+            echo "Sem projeto.zip.b64"
             exit 1
           fi
+          rm -rf projeto
+          mkdir -p projeto
+          unzip -o projeto.zip -d projeto
+          echo "Projeto descompactado:"
+          ls -R projeto | head -n 100
       - name: Compilar APK
         run: |
           cd projeto
