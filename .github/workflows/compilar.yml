@@ -15,16 +15,27 @@ jobs:
           gradle-version: '8.7'
       - name: Descompactar projeto enviado pelo painel
         run: |
+          ls -lh
+          echo "--- tipo do arquivo ---"
+          file projeto.zip.b64 || true
+          file projeto.zip || true
           rm -f projeto.zip
           if [ -f projeto.zip.b64 ]; then
-            echo "Decodificando projeto.zip.b64..."
-            base64 -d projeto.zip.b64 > projeto.zip
-            ls -lh projeto.zip
-            file projeto.zip
+            if file projeto.zip.b64 | grep -qi "Zip archive"; then
+              echo "Ja e ZIP de verdade, copiando..."
+              cp projeto.zip.b64 projeto.zip
+            else
+              echo "E texto base64, decodificando..."
+              tr -d '\n\r ' < projeto.zip.b64 | base64 -d > projeto.zip
+            fi
+          elif [ -f projeto.zip ]; then
+            echo "Usando projeto.zip direto"
           else
-            echo "Sem projeto.zip.b64"
+            echo "Sem projeto"
             exit 1
           fi
+          ls -lh projeto.zip
+          file projeto.zip
           rm -rf projeto
           mkdir -p projeto
           unzip -o projeto.zip -d projeto
