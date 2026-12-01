@@ -12,67 +12,24 @@ jobs:
           java-version: '17'
       - name: Criar projeto WebView com o HTML
         run: |
-          ls -lh app.html || ls -lh *.html || true
-          HTML=$(ls *.html | head -1)
-          echo "HTML: $HTML"
-          mkdir -p projeto/app/src/main/assets projeto/app/src/main/java/com/asstec/htmlapp projeto/app/src/main/res/layout
-          cp "$HTML" projeto/app/src/main/assets/index.html
-          cat > projeto/settings.gradle <<'EOF'
-          rootProject.name = "ASSTEC-HTML"
-          include ':app'
-          EOF
-          cat > projeto/build.gradle <<'EOF'
-          buildscript { repositories { google(); mavenCentral() } dependencies { classpath 'com.android.tools.build:gradle:7.4.2' } }
-          allprojects { repositories { google(); mavenCentral() } }
-          EOF
-          cat > projeto/app/build.gradle <<'EOF'
-          apply plugin: 'com.android.application'
-          android { compileSdkVersion 33; defaultConfig { applicationId 'com.asstec.htmlapp'; minSdkVersion 21; targetSdkVersion 33; versionCode 1; versionName '1.0' } buildTypes { release { minifyEnabled false } } compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }
-          EOF
-          cat > projeto/app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.asstec.htmlapp"><uses-permission android:name="android.permission.INTERNET"/><application android:label="ASSTEC App" android:theme="@android:style/Theme.Material.Light.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
-          EOF
-          cat > projeto/app/src/main/java/com/asstec/htmlapp/MainActivity.kt <<'EOF'
-          package com.asstec.htmlapp
-          import android.os.Bundle
-          import android.webkit.WebView
-          import android.webkit.WebViewClient
-          import androidx.appcompat.app.AppCompatActivity
-          class MainActivity : AppCompatActivity() {
-            override fun onCreate(savedInstanceState: Bundle?) {
-              super.onCreate(savedInstanceState)
-              val w = WebView(this)
-              w.settings.javaScriptEnabled = true
-              w.settings.domStorageEnabled = true
-              w.webViewClient = WebViewClient()
-              setContentView(w)
-              w.loadUrl("file:///android_asset/index.html")
-            }
-          }
-          EOF
-          # androidx precisa - usa AppCompat via dependencia simples, troca por Activity base se falhar
-          cat > projeto/app/src/main/java/com/asstec/htmlapp/MainActivity.kt <<'EOF'
-          package com.asstec.htmlapp
-          import android.app.Activity
-          import android.os.Bundle
-          import android.webkit.WebView
-          import android.webkit.WebViewClient
-          class MainActivity : Activity() {
-            override fun onCreate(savedInstanceState: Bundle?) {
-              super.onCreate(savedInstanceState)
-              val w = WebView(this)
-              w.settings.javaScriptEnabled = true
-              w.settings.domStorageEnabled = true
-              w.settings.allowFileAccess = true
-              w.webViewClient = WebViewClient()
-              setContentView(w)
-              w.loadUrl("file:///android_asset/index.html")
-            }
-          }
-          EOF
-          # gradlew
-          cp gradlew projeto/gradlew 2>/dev/null || echo "sem gradlew, usando wrapper do sistema"
-          ls -R projeto | head -n 100
+          python3 - <<'PYEOF'
+          import pathlib, glob, shutil
+          htmls = glob.glob('*.html')
+          print('HTMLs:', htmls)
+          html = htmls[0]
+          base = pathlib.Path('projeto')
+          (base/'app/src/main/assets').mkdir(parents=True, exist_ok=True)
+          (base/'app/src/main/java/com/asstec/htmlapp').mkdir(parents=True, exist_ok=True)
+          shutil.copy(html, base/'app/src/main/assets/index.html')
+          (base/'settings.gradle').write_text("rootProject.name = 'ASSTEC-HTML'\ninclude ':app'\n")
+          (base/'build.gradle').write_text("buildscript { repositories { google(); mavenCentral() } dependencies { classpath 'com.android.tools.build:gradle:7.4.2' } }\nallprojects { repositories { google(); mavenCentral() } }\n")
+          (base/'app/build.gradle').write_text("apply plugin: 'com.android.application'\nandroid { compileSdkVersion 33\n defaultConfig { applicationId 'com.asstec.htmlapp'; minSdkVersion 21; targetSdkVersion 33; versionCode 1; versionName '1.0' }\n buildTypes { release { minifyEnabled false } }\n compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }\n")
+          (base/'app/src/main/AndroidManifest.xml').write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.asstec.htmlapp"><uses-permission android:name="android.permission.INTERNET"/><application android:label="ASSTEC App" android:theme="@android:style/Theme.Material.Light.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>')
+          (base/'app/src/main/java/com/asstec/htmlapp/MainActivity.kt').write_text('package com.asstec.htmlapp\nimport android.app.Activity\nimport android.os.Bundle\nimport android.webkit.WebView\nimport android.webkit.WebViewClient\nclass MainActivity : Activity() { override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); val w = WebView(this); w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.allowFileAccess = true; w.webViewClient = WebViewClient(); setContentView(w); w.loadUrl("file:///android_asset/index.html") } }\n')
+          print('Arquivos criados')
+          for p in sorted(base.rglob('*')):
+              print(p)
+          PYEOF
       - name: Compilar
         run: |
           cd projeto
