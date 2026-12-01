@@ -1,1 +1,88 @@
-
+name: Compilar HTML
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Criar projeto WebView com o HTML
+        run: |
+          ls -lh app.html || ls -lh *.html || true
+          HTML=$(ls *.html | head -1)
+          echo "HTML: $HTML"
+          mkdir -p projeto/app/src/main/assets projeto/app/src/main/java/com/asstec/htmlapp projeto/app/src/main/res/layout
+          cp "$HTML" projeto/app/src/main/assets/index.html
+          cat > projeto/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "ASSTEC-HTML"
+          include ':app'
+          EOF
+          cat > projeto/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.0' apply false }
+          EOF
+          cat > projeto/app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android { namespace 'com.asstec.htmlapp'; compileSdk 34; defaultConfig { applicationId 'com.asstec.htmlapp'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' } buildTypes { release { minifyEnabled false } } compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }
+          dependencies { }
+          EOF
+          cat > projeto/app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><application android:label="ASSTEC App" android:theme="@android:style/Theme.Material.Light.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+          EOF
+          cat > projeto/app/src/main/java/com/asstec/htmlapp/MainActivity.kt <<'EOF'
+          package com.asstec.htmlapp
+          import android.os.Bundle
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import androidx.appcompat.app.AppCompatActivity
+          class MainActivity : AppCompatActivity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              val w = WebView(this)
+              w.settings.javaScriptEnabled = true
+              w.settings.domStorageEnabled = true
+              w.webViewClient = WebViewClient()
+              setContentView(w)
+              w.loadUrl("file:///android_asset/index.html")
+            }
+          }
+          EOF
+          # androidx precisa - usa AppCompat via dependencia simples, troca por Activity base se falhar
+          cat > projeto/app/src/main/java/com/asstec/htmlapp/MainActivity.kt <<'EOF'
+          package com.asstec.htmlapp
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          class MainActivity : Activity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              val w = WebView(this)
+              w.settings.javaScriptEnabled = true
+              w.settings.domStorageEnabled = true
+              w.settings.allowFileAccess = true
+              w.webViewClient = WebViewClient()
+              setContentView(w)
+              w.loadUrl("file:///android_asset/index.html")
+            }
+          }
+          EOF
+          # gradlew
+          cp gradlew projeto/gradlew 2>/dev/null || echo "sem gradlew, usando wrapper do sistema"
+          ls -R projeto | head -n 100
+      - name: Compilar
+        run: |
+          cd projeto
+          chmod +x gradlew || true
+          if [ -f gradlew ]; then ./gradlew assembleDebug --stacktrace; else gradle assembleDebug --stacktrace || true; fi
+          ls -lh app/build/outputs/apk/debug/*.apk || true
+      - name: Enviar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-html-asstec
+          path: projeto/app/build/outputs/apk/debug/*.apk
