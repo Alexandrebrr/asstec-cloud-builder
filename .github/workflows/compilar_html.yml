@@ -18,21 +18,19 @@ jobs:
           mkdir -p projeto/app/src/main/assets projeto/app/src/main/java/com/asstec/htmlapp projeto/app/src/main/res/layout
           cp "$HTML" projeto/app/src/main/assets/index.html
           cat > projeto/settings.gradle <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
           rootProject.name = "ASSTEC-HTML"
           include ':app'
           EOF
           cat > projeto/build.gradle <<'EOF'
-          plugins { id 'com.android.application' version '8.7.0' apply false }
+          buildscript { repositories { google(); mavenCentral() } dependencies { classpath 'com.android.tools.build:gradle:7.4.2' } }
+          allprojects { repositories { google(); mavenCentral() } }
           EOF
           cat > projeto/app/build.gradle <<'EOF'
-          plugins { id 'com.android.application' }
-          android { namespace 'com.asstec.htmlapp'; compileSdk 34; defaultConfig { applicationId 'com.asstec.htmlapp'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' } buildTypes { release { minifyEnabled false } } compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }
-          dependencies { }
+          apply plugin: 'com.android.application'
+          android { compileSdkVersion 33; defaultConfig { applicationId 'com.asstec.htmlapp'; minSdkVersion 21; targetSdkVersion 33; versionCode 1; versionName '1.0' } buildTypes { release { minifyEnabled false } } compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }
           EOF
           cat > projeto/app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><application android:label="ASSTEC App" android:theme="@android:style/Theme.Material.Light.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.asstec.htmlapp"><uses-permission android:name="android.permission.INTERNET"/><application android:label="ASSTEC App" android:theme="@android:style/Theme.Material.Light.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
           EOF
           cat > projeto/app/src/main/java/com/asstec/htmlapp/MainActivity.kt <<'EOF'
           package com.asstec.htmlapp
@@ -78,8 +76,9 @@ jobs:
       - name: Compilar
         run: |
           cd projeto
+          gradle wrapper --gradle-version 7.5 || true
           chmod +x gradlew || true
-          if [ -f gradlew ]; then ./gradlew assembleDebug --stacktrace; else gradle assembleDebug --stacktrace || true; fi
+          ./gradlew assembleDebug --stacktrace
           ls -lh app/build/outputs/apk/debug/*.apk || true
       - name: Enviar APK
         uses: actions/upload-artifact@v4
