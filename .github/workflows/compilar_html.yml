@@ -10,10 +10,13 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
       - name: Criar projeto WebView com o HTML
         run: |
           python3 - <<'PYEOF'
-          import pathlib, glob, shutil, os
+          import pathlib, glob, shutil
           htmls = glob.glob('*.html')
           print('HTMLs:', htmls)
           html = htmls[0]
@@ -21,23 +24,32 @@ jobs:
           (base/'app/src/main/assets').mkdir(parents=True, exist_ok=True)
           (base/'app/src/main/java/com/asstec/htmlapp').mkdir(parents=True, exist_ok=True)
           shutil.copy(html, base/'app/src/main/assets/index.html')
-          # Copia o wrapper que ja funcionou no TesteASSTEC
-          for f in ['gradlew','gradlew.bat']:
+          # Usa os arquivos de build que JA funcionam no TesteASSTEC (raiz do repo)
+          for f in ['build.gradle','settings.gradle','gradle.properties']:
               if pathlib.Path(f).exists():
                   shutil.copy(f, base/f)
                   print('copiado', f)
-          if pathlib.Path('gradle').exists():
-              if (base/'gradle').exists(): shutil.rmtree(base/'gradle')
-              shutil.copytree('gradle', base/'gradle')
-              print('copiado gradle/wrapper')
+          # app/build.gradle do projeto que funciona, so troca o pacote
+          app_bg = pathlib.Path('app/build.gradle').read_text() if pathlib.Path('app/build.gradle').exists() else ""
+          print('app/build.gradle original:', app_bg[:500])
+          # Garante namespace/applicationId htmlapp
+          import re
+          if app_bg:
+              app_bg = re.sub(r"namespace\s+'[^']+'", "namespace 'com.asstec.htmlapp'", app_bg)
+              app_bg = re.sub(r"applicationId\s+'[^']+'", "applicationId 'com.asstec.htmlapp'", app_bg)
+              app_bg = re.sub(r'applicationId\s+"[^"]+"', 'applicationId "com.asstec.htmlapp"', app_bg)
+              (base/'app/build.gradle').write_text(app_bg)
           else:
-              print('AVISO: sem pasta gradle no repo, criando wrapper 8.7')
-              (base/'gradle/wrapper').mkdir(parents=True, exist_ok=True)
-              (base/'gradle/wrapper/gradle-wrapper.properties').write_text('distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-all.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n')
-          (base/'settings.gradle').write_text("pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = 'ASSTEC-HTML'\ninclude ':app'\n")
-          (base/'build.gradle').write_text("plugins { id 'com.android.application' version '8.7.0' apply false }\n")
-          (base/'app/build.gradle').write_text("plugins { id 'com.android.application' }\nandroid { namespace 'com.asstec.htmlapp'; compileSdk 34; defaultConfig { applicationId 'com.asstec.htmlapp'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' } buildTypes { release { minifyEnabled false } } compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }\n")
+              (base/'app/build.gradle').write_text("plugins { id 'com.android.application' }\nandroid { namespace 'com.asstec.htmlapp'; compileSdk 34; defaultConfig { applicationId 'com.asstec.htmlapp'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' } buildTypes { release { minifyEnabled false } } compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }\n")
+          # Manifest e MainActivity do projeto que funciona, adaptados
+          mani = pathlib.Path('app/src/main/AndroidManifest.xml').read_text() if pathlib.Path('app/src/main/AndroidManifest.xml').exists() else ''
+          print('manifest original:', mani[:400])
+          # Cria manifest simples WebView
           (base/'app/src/main/AndroidManifest.xml').write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><application android:label="ASSTEC App" android:theme="@android:style/Theme.Material.Light.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>')
+          # MainActivity WebView - remove MainActivity.kt antigo se houver
+          for old in list((base/'app/src/main/java').rglob('*.kt')):
+              print('removendo kt antigo', old)
+              old.unlink()
           (base/'app/src/main/java/com/asstec/htmlapp/MainActivity.kt').write_text('package com.asstec.htmlapp\nimport android.app.Activity\nimport android.os.Bundle\nimport android.webkit.WebView\nimport android.webkit.WebViewClient\nclass MainActivity : Activity() { override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); val w = WebView(this); w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.allowFileAccess = true; w.webViewClient = WebViewClient(); setContentView(w); w.loadUrl("file:///android_asset/index.html") } }\n')
           print('Arquivos criados')
           for p in sorted(base.rglob('*')):
@@ -46,9 +58,7 @@ jobs:
       - name: Compilar
         run: |
           cd projeto
-          ls -lh gradlew gradle/wrapper/ || true
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          gradle assembleDebug --stacktrace
           ls -lh app/build/outputs/apk/debug/*.apk || true
       - name: Enviar APK
         uses: actions/upload-artifact@v4
